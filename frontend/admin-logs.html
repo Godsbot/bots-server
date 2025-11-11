@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8"/><title>Admin Logs (Demo)</title></head>
+  <body style="font-family:system-ui;background:#0b1220;color:#e6eef8;padding:20px;">
+    <h2>Admin Live Logs (Demo)</h2>
+    <div style="margin-bottom:12px;">
+      <label>Backend URL: <input id="backend" value="" placeholder="https://your-backend.onrender.com" style="width:420px"/></label>
+      <button id="set">Set URL</button>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="margin-right:8px">Username: <input id="username" value="monster"/></label>
+      <label>Password: <input id="password" type="password" value="monster@5656"/></label>
+      <button id="login">Login & Connect</button>
+      <span id="status" style="margin-left:12px;color:#9ca3af"></span>
+    </div>
+    <pre id="log" style="background:#000;padding:10px;border-radius:6px;height:60vh;overflow:auto;"></pre>
+    <script type="module">
+      import { io } from '/socket.io/socket.io.esm.min.js';
+      let backendBase = '';
+      document.getElementById('set').onclick = () => {
+        backendBase = document.getElementById('backend').value.trim();
+        document.getElementById('status').textContent = 'Backend set to ' + backendBase;
+      };
+      async function loginAndConnect(){
+        const user = document.getElementById('username').value;
+        const pass = document.getElementById('password').value;
+        if(!backendBase){ document.getElementById('status').textContent = 'Set backend URL first'; return; }
+        document.getElementById('status').textContent = 'Logging in...';
+        try{
+          const res = await fetch(backendBase + '/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username:user,password:pass})});
+          if(!res.ok){ document.getElementById('status').textContent = 'Login failed'; return; }
+          const data = await res.json();
+          const token = data.access_token;
+          document.getElementById('status').textContent = 'Connecting socket...';
+          // connect to socket.io on same host (assumes socket.io served at backendBase)
+          const url = backendBase.replace(/^http/, 'ws').replace(/\/$/, '') ;
+          const socket = io(backendBase, { auth: { token } });
+          const log = document.getElementById('log');
+          socket.on('connect', ()=>{ log.textContent += '[connected]\n'; });
+          socket.on('log', (line)=>{ log.textContent += line + '\n'; log.scrollTop = log.scrollHeight; });
+          socket.on('connect_error', (err)=>{ log.textContent += '[ERR] ' + err.message + '\n'; });
+        }catch(e){ document.getElementById('status').textContent = 'Error: '+e.message; }
+      }
+      document.getElementById('login').onclick = loginAndConnect;
+    </script>
+    <!-- include socket.io client for ESM -->
+    <script src="https://cdn.jsdelivr.net/npm/socket.io@4.7.0/dist/socket.io.esm.min.js" type="module"></script>
+  </body>
+</html>
